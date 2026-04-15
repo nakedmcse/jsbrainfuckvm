@@ -1,0 +1,15 @@
+{
+  "name": "jsbrainfuckvm",
+  "version": "1.0.0",
+  "description": "Brainfuck Virtual Machine",
+  "license": "MIT",
+  "author": "Walker Aldridge",
+  "type": "commonjs",
+  "main": "jsbrainfuckvm.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "devDependencies": {
+    "jest": "^30.3.0"
+  }
+}
