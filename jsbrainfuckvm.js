@@ -1,6 +1,5 @@
 // JS Brainfuck VM
 class BrainfuckTokenizer {
-    static validCharacters = '><+-.,[]';
     static tokenIncrementDP = 0;
     static tokenDecrementDP = 1;
     static tokenIncrementData = 2;
@@ -19,7 +18,6 @@ class BrainfuckTokenizer {
     *tokens(start) {
         if (start !== undefined) this.loc = start;
         while (this.loc < this.program.length) {
-            if(!BrainfuckTokenizer.validCharacters.includes(this.program[this.loc])) continue;
             switch(this.program[this.loc]) {
                 case '>':
                     yield [BrainfuckTokenizer.tokenIncrementDP,this.loc];
@@ -45,6 +43,8 @@ class BrainfuckTokenizer {
                 case ']':
                     yield [BrainfuckTokenizer.tokenCloseBrace,this.loc];
                     break;
+                default:
+                    break;
             }
             this.loc++;
         }
@@ -57,71 +57,72 @@ class BrainfuckVM {
         this.program = program;
         this.data = new Uint8Array(memorySize);
         this.output = "";
+        this.input = "";
+        this.pc = 0;
+        this.dp = 0;
     }
 
     // Executor
     execute() {
         const returnStack = [];
-        let pc = 0;
-        let dp = 0;
         const t = new BrainfuckTokenizer(this.program);
         let running = true;
         while (running) {
-            const [token, loc] = t.tokens(pc).next().value;
+            const [token, loc] = t.tokens(this.pc).next().value;
             switch (token) {
                 case BrainfuckTokenizer.tokenIncrementDP:
-                    if (dp<this.data.length-1) dp++;
-                    pc = loc+1;
+                    if (this.dp<this.data.length-1) this.dp++;
+                    this.pc = loc+1;
                     break;
                 case BrainfuckTokenizer.tokenDecrementDP:
-                    if (dp>0) dp--;
-                    pc = loc+1;
+                    if (this.dp>0) this.dp--;
+                    this.pc = loc+1;
                     break;
                 case BrainfuckTokenizer.tokenIncrementData:
-                    this.data[dp]++;
-                    pc = loc+1;
+                    this.data[this.dp] = (this.data[this.dp]+1)%256;
+                    this.pc = loc+1;
                     break;
                 case BrainfuckTokenizer.tokenDecrementData:
-                    this.data[dp]--;
-                    pc = loc+1;
+                    this.data[this.dp] = (this.data[this.dp]-1)%256;
+                    this.pc = loc+1;
                     break;
                 case BrainfuckTokenizer.tokenOutputData:
-                    const outchar = Buffer.from([this.data[dp]]).toString('utf-8');
-                    process.stdout.write(outchar);
+                    const outchar = Buffer.from([this.data[this.dp]]).toString('utf-8');
                     this.output += outchar;
-                    pc = loc+1;
+                    this.pc = loc+1;
                     break;
                 case BrainfuckTokenizer.tokenInputData:
-                    // TODO: Implement
-                    pc = loc+1;
+                    this.data[this.dp] = this.input.charCodeAt(0);
+                    this.input = this.input.slice(1);
+                    this.pc = loc+1;
                     break;
                 case BrainfuckTokenizer.tokenOpenBrace:
                     returnStack.push(loc);
-                    if (this.data[dp] === 0) {
+                    if (this.data[this.dp] === 0) {
+                        this.pc++;
                         for (let i = returnStack.length; i > 0; i--) {
-                            for (const [ftkn,fl] of t.tokens()) {
+                            for (const [ftkn,fl] of t.tokens(this.pc)) {
                                 if (ftkn === BrainfuckTokenizer.tokenCloseBrace) {
-                                    pc = fl;
+                                    this.pc = fl;
                                     break;
                                 }
                             }
                         }
-                        pc++;
                         break;
                     }
-                    pc = loc+1;
+                    this.pc = loc+1;
                     break;
                 case BrainfuckTokenizer.tokenCloseBrace:
                     if (returnStack.length === 0) {
-                        pc = loc+1;
+                        this.pc = loc+1;
                         break;
                     }
-                    if (this.data[dp] !== 0) {
-                        pc = returnStack.pop();
+                    if (this.data[this.dp] !== 0) {
+                        this.pc = returnStack.pop();
                         break;
                     }
                     returnStack.pop();
-                    pc = loc+1;
+                    this.pc = loc+1;
                     break;
                 case BrainfuckTokenizer.tokenEof:
                     running = false;
